@@ -31,21 +31,24 @@ MCP client configuration (replace the absolute path):
 
 ## Tools
 
-- `thread.start`: accepts optional `client` and `options`; returns a `thread`
-  reference (`key` + nullable `id`). Does not run a prompt.
-- `thread.run`: requires `thread` and nonempty `input`. Optional `stream`
+- `thread.start`: accepts optional `client` and `options`; returns `threadId`.
+  Does not run a prompt.
+- `thread.run`: requires `threadId` and nonempty `input`. Optional `stream`
   defaults to false. Optional `outputSchema` is a JSON Schema passed to Codex.
-- `thread.resume`: requires a previous `thread` whose `id` is set, accepts the
-  same settings, and returns a new `thread` reference.
+- `thread.resume`: requires a persisted `threadId`, accepts the same settings,
+  and returns `threadId`.
 
-Use the returned `thread` for subsequent runs in this server process. The
-result includes the (possibly updated) `thread`, `finalResponse`, completed
+Use the returned `threadId` for subsequent runs in this server process. The
+result includes the (possibly updated) `threadId`, `finalResponse`, completed
 `items`, and `usage`. With `outputSchema`, it also includes parsed JSON as
 `output`.
 
-Persist `thread.id` to resume after a server restart. The `thread.key` is
-server-local until the first turn starts; once the persistent id is known, the
-server migrates the live entry so `thread.key` becomes that persistent id.
+Persist `threadId` to resume after a server restart.
+
+`thread.start` returns a server-local `threadId` until the first turn starts;
+once the persistent id is known, the server migrates the live entry so the
+returned `threadId` becomes that persistent id.
+
 One run at a time is permitted on each thread.
 
 Start arguments:
@@ -85,7 +88,7 @@ Send this MCP `tools/call` request after creating a thread:
   "params": {
     "name": "thread.run",
     "arguments": {
-      "thread": { "key": "THREAD_KEY_FROM_START", "id": null },
+      "threadId": "THREAD_ID_FROM_START",
       "input": "Summarize the project",
       "stream": true,
       "outputSchema": {

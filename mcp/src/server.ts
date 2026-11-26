@@ -1,6 +1,6 @@
 /**
  * @file Local MCP adapter for Codex threads; authentication remains owned by the CLI.
- * Handles live state on one Node event loop; does not persist handles or mutate process.env.
+ * Handles live state on one Node event loop; does not persist thread state or mutate process.env.
  */
 import { randomUUID } from 'node:crypto';
 import { Codex, type CodexOptions, type Thread, type ThreadItem, type Usage } from '@openai/codex-sdk';
@@ -29,13 +29,8 @@ const threadSchema = z.object({
   approvalPolicy: z.enum(['never', 'on-request', 'on-failure', 'untrusted']).optional(),
   networkAccessEnabled: z.boolean().optional(),
 }).strict();
-/** Thread lifetime entry; busy prevents concurrent turns from corrupting conversation order. */
-interface Entry {
-  /** SDK object retained until this MCP server exits. */
-  thread: Thread;
-  /** True only while one run owns this conversation. */
-  busy: boolean;
-}
+
+const threadIdSchema = z.string().min(1);
 
 /**
  * Serialize successful tool data for both text-only and structured MCP clients.
@@ -49,49 +44,56 @@ function result(data: Record<string, unknown>): CallToolResult {
 /**
  * Construct an isolated stdio-ready MCP server without connecting a transport.
  * @param makeClient - Injectable SDK factory; defaults to creating real CLI clients.
- * @returns Server owning its own handle registry; separate instances share no handles.
+ * @returns Server owning its own thread registry; separate instances share no state.
  * @remarks Each thread permits one active run. SDK failures become MCP tool errors.
  */
 export function createServer(makeClient: (options: CodexOptions) => Pick<Codex, 'startThread' | 'resumeThread'> =
   /** Create an SDK client without modifying the host environment. */
   (options) => new Codex(options)): McpServer {
-  /** In-memory handles remain stable before the SDK has a persistent thread ID. */
-  const threads = new Map<string, Entry>();
+  /** Live threads keyed by their current thread id (server-local until Codex assigns a persisted id). */
+  const threads = new Map<string, Thread>();
+  /** Prevent overlapping runs on the same thread id. */
+  const busy = new Set<string>();
   /** Server identity exposed during MCP initialization. */
   const server = new McpServer({ name: 'codex-cli-mcp-server', version: '0.1.0' });
+
+  function migrateThreadId(threadId: string, thread: Thread, persistedId: string | null): string {
+    const resolvedId = persistedId ?? thread.id;
+    if (!resolvedId || resolvedId === threadId) return threadId;
+    if (threads.has(resolvedId)) throw new Error(`Persistent thread id collision: ${resolvedId}`);
+    threads.delete(threadId);
+    threads.set(resolvedId, thread);
+    return resolvedId;
+  }
 
   // Register lifecycle operations together so start and resume use identical controls.
   server.registerTool(`thread.start`, {
     title: `start Codex thread`,
     description:
-      `Create a local handle. 
+      `Create a new thread.
       CLI work begins on thread.run.`,
     inputSchema: {
-      threadId: z.string().min(1).optional(),
       client: clientSchema.optional(),
       options: threadSchema.optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, /**
-       * Allocate a thread handle with independently scoped CLI options.
-       * @param args - Validated lifecycle arguments; resume requires threadId.
-       * @returns Handle and nullable persistent ID, or an MCP tool error.
+       * Allocate a thread with independently scoped CLI options.
+       * @param args - Validated lifecycle arguments.
+       * @returns Thread id usable in subsequent calls.
        */
     async (args) => {
       try {
-        if (args.threadId) {
-          throw new Error('Use thread.resume to supply an existing threadId.');
-        }
         // Configuration types are checked by the SDK at the subprocess boundary.
         const client = makeClient((args.client ?? {}) as CodexOptions);
 
-        const thread = client.startThread(args.options)
+        const thread = client.startThread(args.options);
 
-        const handle = randomUUID();
+        const threadId = randomUUID();
 
-        threads.set(handle, { thread, busy: false }); // Publish only successfully constructed threads.
+        threads.set(threadId, thread); // Publish only successfully constructed threads.
 
-        return result({ handle, threadId: thread.id });
+        return result({ threadId });
 
       } catch (error) {
         return toolError(error); // Lifecycle errors must not terminate the transport.
@@ -101,35 +103,29 @@ export function createServer(makeClient: (options: CodexOptions) => Pick<Codex, 
   server.registerTool(`thread.resume`, {
     title: `resume Codex thread`,
     description:
-      `Resume requires a persistent Codex thread ID. 
-      CLI work resume after a thread.start`,
+      `Resume requires a persisted Codex thread ID.
+      CLI work resumes after thread.start once the thread has an id.`,
     inputSchema: {
-      threadId: z.string().min(1).optional(),
+      threadId: threadIdSchema,
       client: clientSchema.optional(),
       options: threadSchema.optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, /**
-       * Allocate a thread handle with independently scoped CLI options.
-       * @param args - Validated lifecycle arguments; resume requires threadId.
-       * @returns Handle and nullable persistent ID, or an MCP tool error.
+       * Resume a thread by id and return a new in-memory Thread instance.
+       * @param args - Validated lifecycle arguments; requires threadId.
+       * @returns Thread id usable in subsequent calls.
        */
     async (args) => {
       try {
-        // Reject ambiguous lifecycle input before allocating SDK state.
-        if (!args.threadId) {
-          throw new Error('thread.resume requires threadId from a previous run.');
-        }
         // Configuration types are checked by the SDK at the subprocess boundary.
         const client = makeClient((args.client ?? {}) as CodexOptions);
 
-        const thread = client.resumeThread(args.threadId!, args.options);
+        const thread = client.resumeThread(args.threadId, args.options);
 
-        const handle = randomUUID();
+        threads.set(args.threadId, thread); // Publish only successfully constructed threads.
 
-        threads.set(handle, { thread, busy: false }); // Publish only successfully constructed threads.
-
-        return result({ handle, threadId: thread.id });
+        return result({ threadId: args.threadId });
 
       } catch (error) {
         return toolError(error); // Lifecycle errors must not terminate the transport.
@@ -139,11 +135,11 @@ export function createServer(makeClient: (options: CodexOptions) => Pick<Codex, 
   server.registerTool('thread.run', {
     title: 'Run a Codex turn',
     description:
-      `Run on a handle from start/resume. 
+      `Run on a thread from start/resume.
     Streaming requires _meta.progressToken and sends each SDK event as JSON in progress.message. 
     Returns the final turn in either mode.`,
     inputSchema: {
-      handle: z.string().min(1),
+      threadId: threadIdSchema,
       input: z.string().min(1),
       stream: z.boolean().default(false),
       outputSchema: jsonObject.optional().describe('JSON Schema for the final model response'),
@@ -151,27 +147,40 @@ export function createServer(makeClient: (options: CodexOptions) => Pick<Codex, 
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, /**
      * Execute one turn, forwarding cancellation and optionally ordered progress events.
-     * @param args - Handle, prompt, streaming flag, and optional JSON Schema.
+     * @param args - Thread id, prompt, streaming flag, and optional JSON Schema.
      * @param extra - MCP request metadata, cancellation signal, and notification sender.
      * @returns Final text, items, usage, persistent ID and optional parsed JSON; errors use isError.
      * @remarks The request remains active until completion; no detached background job is created.
      */
     async (args, extra) => {
-      const entry = threads.get(args.handle);
-      try {
+        const thread = threads.get(args.threadId);
+      
         // Check ownership and streaming metadata before starting a billable subprocess.
-        if (!entry) throw new Error('Unknown handle. Use thread.start or thread.resume first.');
-        if (entry.busy) throw new Error('This thread already has an active run; wait for it to finish.');
+        if (!thread) 
+          return toolError(new Error('Unknown thread. Use thread.start or thread.resume first.'));
+        if (busy.has(args.threadId)) 
+          return toolError(new Error('This thread already has an active run; wait for it to finish.'));
+        
         const token = extra._meta?.progressToken;
         if (args.stream && token === undefined) {
-          throw new Error('Streaming requires params._meta.progressToken (string or integer).');
+          return toolError('Streaming requires params._meta.progressToken (string or integer).');
         }
-        entry.busy = true; // Lock synchronously before the first await on this event loop.
+
+        busy.add(args.threadId); // Lock synchronously before the first await on this event loop.
+        
         try {
+
+          const { signal } = extra;
+          signal.addEventListener("abort", () => {
+              // handle cancel request
+          });
+        
           const options = { outputSchema: args.outputSchema, signal: extra.signal };
+        
           let turn;
+          let persistedId: string | null = null;
           if (!args.stream) {
-            turn = await entry.thread.run(args.input, options); // SDK buffers a complete turn.
+            turn = await thread.run(args.input, options); // SDK buffers a complete turn.
           } else {
             // Reduce completed events using the same final-response semantics as SDK run().
             const items: ThreadItem[] = [];
@@ -179,12 +188,13 @@ export function createServer(makeClient: (options: CodexOptions) => Pick<Codex, 
             let usage: Usage | null = null;
             let completed = false;
             let progress = 0; // Event count, not a percentage; total is unknown.
-            const { events } = await entry.thread.runStreamed(args.input, options);
+            const { events } = await thread.runStreamed(args.input, options);
             for await (const event of events) {
               await extra.sendNotification({ // Await delivery to preserve event ordering and backpressure.
                 method: 'notifications/progress',
                 params: { progressToken: token!, progress: ++progress, message: JSON.stringify(event) },
               });
+              if (event.type === 'thread.started') persistedId = event.thread_id;
               if (event.type === 'item.completed') {
                 items.push(event.item);
                 if (event.item.type === 'agent_message') finalResponse = event.item.text;
@@ -196,17 +206,21 @@ export function createServer(makeClient: (options: CodexOptions) => Pick<Codex, 
             if (!completed) throw new Error('Codex stream ended without turn.completed.');
             turn = { items, finalResponse, usage };
           }
+
+          const threadId = migrateThreadId(args.threadId, thread, persistedId);
           // Parse only when a schema was explicitly requested; ordinary text is preserved verbatim.
           return result({
-            handle: args.handle, threadId: entry.thread.id, ...turn,
+            threadId,
+            persistedThreadId: thread.id,
+            ...turn,
             ...(args.outputSchema ? { output: JSON.parse(turn.finalResponse) as unknown } : {}),
           });
-        } finally {
-          entry.busy = false; // Cancellation, notification failures, and CLI errors all release ownership.
         }
-      } catch (error) {
-        return toolError(error); // Report execution failure without crashing the MCP session.
-      }
+         catch (error) {
+          return toolError(error); // Report execution failure without crashing the MCP session.
+        } finally {
+          busy.delete(args.threadId); // Cancellation, notification failures, and CLI errors all release ownership.
+        }
     });
   return server;
 }

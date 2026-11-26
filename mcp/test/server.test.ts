@@ -69,20 +69,22 @@ test('thread tools execute through MCP with structured output and ordered progre
       client: { env: { PATH: '/bin' }, config: { model: 'example' } },
       options: { workingDirectory: '/tmp', skipGitRepoCheck: true },
     } });
-    const handle = (started.structuredContent as { handle: string }).handle;
+    let threadId = (started.structuredContent as { threadId: string }).threadId;
     assert.deepEqual(clients[0]?.env, { PATH: '/bin' });
     assert.deepEqual(threadOptions, { workingDirectory: '/tmp', skipGitRepoCheck: true });
     const schema = { type: 'object', properties: { ok: { type: 'boolean' } } };
-    const buffered = await client.callTool({ name: 'thread.run', arguments: { handle, input: 'hello', outputSchema: schema } });
+    const buffered = await client.callTool({ name: 'thread.run', arguments: { threadId, input: 'hello', outputSchema: schema } });
     assert.deepEqual((buffered.structuredContent as { output: unknown }).output, { ok: true });
     assert.deepEqual((lastOptions as { outputSchema: unknown }).outputSchema, schema);
+    threadId = (buffered.structuredContent as { threadId: string }).threadId;
+    assert.equal(threadId, 'persistent-id');
 
     // A numeric zero token is valid and must survive the entire progress path.
-    const streamed = await client.callTool({ name: 'thread.run', arguments: { handle, input: 'hello', stream: true, outputSchema: schema }, _meta: { progressToken: 0 } });
+    const streamed = await client.callTool({ name: 'thread.run', arguments: { threadId, input: 'hello', stream: true, outputSchema: schema }, _meta: { progressToken: 0 } });
     assert.deepEqual(progress, [1, 2, 3]);
     assert.deepEqual((streamed.structuredContent as { output: unknown }).output, { ok: true });
-    assert.equal((await client.callTool({ name: 'thread.run', arguments: { handle, input: 'hello', stream: true } })).isError, true);
-    assert.equal((await client.callTool({ name: 'thread.run', arguments: { handle: 'missing', input: 'hello' } })).isError, true);
+    assert.equal((await client.callTool({ name: 'thread.run', arguments: { threadId, input: 'hello', stream: true } })).isError, true);
+    assert.equal((await client.callTool({ name: 'thread.run', arguments: { threadId: 'missing', input: 'hello' } })).isError, true);
     assert.equal((await client.callTool({ name: 'thread.resume', arguments: {} })).isError, true);
     const resumed = await client.callTool({ name: 'thread.resume', arguments: { threadId: 'saved-id' } });
     assert.equal((resumed.structuredContent as { threadId: string }).threadId, 'saved-id');
