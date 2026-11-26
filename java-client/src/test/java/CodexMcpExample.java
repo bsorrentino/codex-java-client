@@ -41,8 +41,7 @@ public final class CodexMcpExample {
 
     /**
      * Starts the compiled Node server and executes one real streamed prompt.
-     * @param args exactly two strings: path to server/dist/index.js and nonempty prompt text
-     * @throws IllegalArgumentException if arguments are missing
+     * @param args unused; this JBang example is configured in source
      * @throws RuntimeException if initialization, Codex execution or transport I/O fails
      */
     public static void main(String[] args) throws Exception {
