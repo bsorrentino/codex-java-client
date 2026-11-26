@@ -31,19 +31,22 @@ MCP client configuration (replace the absolute path):
 
 ## Tools
 
-- `thread.start`: accepts optional `client` and `options`; returns `handle`
-  and `threadId` (initially null). Does not run a prompt.
-- `thread.resume`: requires a persisted `threadId`, accepts the same settings,
-  and returns a fresh local handle. The SDK checks the saved session on run.
-- `thread.run`: requires `handle` and nonempty `input`. Optional `stream`
+- `thread.start`: accepts optional `client` and `options`; returns a `thread`
+  reference (`key` + nullable `id`). Does not run a prompt.
+- `thread.run`: requires `thread` and nonempty `input`. Optional `stream`
   defaults to false. Optional `outputSchema` is a JSON Schema passed to Codex.
+- `thread.resume`: requires a previous `thread` whose `id` is set, accepts the
+  same settings, and returns a new `thread` reference.
 
-Use the returned handle for subsequent runs in this server process. The result
-includes the persistent `threadId`, `finalResponse`, completed `items`, and
-`usage`. With `outputSchema`, it also includes parsed JSON as `output`.
-Save the persistent ID to resume after a server restart; local handles expire
-on exit. One run at a time is permitted on each handle. Do not resume the same
-persistent thread into multiple concurrently running handles.
+Use the returned `thread` for subsequent runs in this server process. The
+result includes the (possibly updated) `thread`, `finalResponse`, completed
+`items`, and `usage`. With `outputSchema`, it also includes parsed JSON as
+`output`.
+
+Persist `thread.id` to resume after a server restart. The `thread.key` is
+server-local until the first turn starts; once the persistent id is known, the
+server migrates the live entry so `thread.key` becomes that persistent id.
+One run at a time is permitted on each thread.
 
 Start arguments:
 
@@ -72,7 +75,7 @@ Secrets should normally be supplied through the server's launch environment.
 
 ## Streaming and structured output
 
-Send this MCP `tools/call` request after creating a handle:
+Send this MCP `tools/call` request after creating a thread:
 
 ```json
 {
@@ -82,7 +85,7 @@ Send this MCP `tools/call` request after creating a handle:
   "params": {
     "name": "thread.run",
     "arguments": {
-      "handle": "HANDLE_FROM_START",
+      "thread": { "key": "THREAD_KEY_FROM_START", "id": null },
       "input": "Summarize the project",
       "stream": true,
       "outputSchema": {
@@ -106,8 +109,8 @@ for long Codex turns. Omitting the token in streaming mode returns a tool error.
 Set `stream: false` for a buffered result with the same output shape.
 
 MCP cancellation is forwarded to the SDK's AbortSignal. CLI failures, failed
-turns, invalid structured JSON, and unknown handles return `isError: true`.
-A failed run releases its handle for another attempt. Progress ends with the
+turns, invalid structured JSON, and unknown threads return `isError: true`.
+A failed run releases its thread for another attempt. Progress ends with the
 request. Errors may contain CLI diagnostics; treat the MCP channel as private.
 
 ## Development
