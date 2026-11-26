@@ -1,6 +1,6 @@
 /* Application facade for the local Codex MCP server, not an authentication or CLI layer.
  * UTF-8 JSON and process I/O belong to the official SDK. Instances own one child process;
- * async calls may overlap across handles, while each server handle permits one active run. */
+ * async calls may overlap across threads, while each thread permits one active run. */
 package io.github.bsorrentino.codex;
 
 import com.fasterxml.jackson.core.JacksonException;
@@ -13,6 +13,7 @@ import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.transport.ServerParameters;
 import io.modelcontextprotocol.spec.McpSchema;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashMap;
@@ -22,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -36,6 +39,7 @@ import static java.util.Optional.ofNullable;
  * maps after passing them. Close outside active calls and outside Reactor event threads.
  */
 public final class CodexClient implements AutoCloseable {
+    static final Logger LOG = LoggerFactory.getLogger(CodexClient.class);
     /** Shared immutable-after-construction JSON codec, safe for concurrent decoding. */
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Jackson 3 codec for the annotated Codex event hierarchy, shared across callbacks. */
@@ -183,6 +187,12 @@ public final class CodexClient implements AutoCloseable {
     public static class Builder {
         private Duration timeout;
         private Map<String, String> env;
+        private boolean installMCP = false;
+
+        public Builder installMCP(boolean installMCP) {
+            this.installMCP = installMCP;
+            return this;
+        }
 
         public Builder env(Map<String, String> env) {
             this.env = env;
@@ -199,6 +209,15 @@ public final class CodexClient implements AutoCloseable {
             if (timeout.isNegative() || timeout.isZero()) {
                 throw new IllegalArgumentException("timeout must be positive");
             }
+            if( installMCP) {
+                try {
+                    Path installDirectory = CodexMcpInstaller.getInstallDirectory();
+                    CodexMcpInstaller.install(installDirectory);
+                } catch (IOException e) {
+                    LOG.warn("Failed to install mcp installation", e);
+                }
+            }
+
             return new CodexClient(this);
         }
     }
@@ -252,10 +271,10 @@ public final class CodexClient implements AutoCloseable {
     }
 
     /**
-     * Allocates a local thread handle without executing a prompt.
+     * Allocates a new thread without executing a prompt.
      * @param clientSettings non-null SDK settings object; empty means server defaults
      * @param options non-null thread settings object; empty means server defaults
-     * @return cold JSON result with handle and initially null threadId; tool errors fail the publisher
+     * @return cold JSON result containing a server-local threadId; tool errors fail the publisher
      */
     public Mono<JsonNode> start(ClientSettings clientSettings, ThreadOptions options) {
         return callTool("thread.start",
@@ -263,11 +282,11 @@ public final class CodexClient implements AutoCloseable {
     }
 
     /**
-     * Creates a fresh local handle for a persisted Codex conversation.
-     * @param threadId nonempty persistent ID saved from a completed turn, never a local handle
+     * Creates a fresh server-local threadId for a persisted Codex conversation.
+     * @param threadId nonempty persistent ID saved from a completed turn
      * @param clientSettings non-null SDK settings; empty means server defaults
      * @param options non-null thread settings; empty means server defaults
-     * @return cold JSON result with handle and threadId; actual session validation occurs on run
+     * @return cold JSON result containing the resumed threadId; actual session validation occurs on run
      */
     public Mono<JsonNode> resume(String threadId, ClientSettings clientSettings, ThreadOptions options) {
         return callTool("thread.resume",
@@ -293,7 +312,7 @@ public final class CodexClient implements AutoCloseable {
      * Each subscription starts a new run; notifications are buffered until requested and delivered
      * serially on SDK or requesting threads. Subscribers must remain nonblocking. Completion means
      * the final tool response succeeded; that buffered JSON response is not a stream element.
-     * @param threadId nonempty handle returned by start/resume
+     * @param threadId nonempty threadId returned by start/resume
      * @param input nonempty prompt text
      * @param outputSchema nullable JSON Schema object; null requests ordinary text
      * @return cold publisher of typed progress; tool, protocol, timeout and decoding failures
