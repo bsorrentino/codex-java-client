@@ -1,9 +1,9 @@
 /* Unit tests for tool payload decoding; no process, network or Codex credentials are used.
  * Test instances hold no shared mutable state and can run independently on JUnit threads. */
-package io.github.bsorrentino.codexmcp;
+package io.github.bsorrentino.codex;
 
 import io.modelcontextprotocol.spec.McpSchema;
-import java.time.Duration;
+
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -12,14 +12,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Exercises object decoding and error boundaries without substituting SDK internals. */
-class CodexMcpClientTest {
+class CodexClientTest {
     /** Structured content takes precedence over text, preserving nullable server fields. */
     @Test
     void structuredContentWins() {
         var result = new McpSchema.CallToolResult(List.of(new McpSchema.TextContent("invalid")), false,
-                Map.of("handle", "local"), null);
+                Map.of("threadId", "local"), null);
         CodexClient.decode(result)
-                .map( p -> p.path("handle").asText())
+                .map( p -> p.path("threadId").asText())
                 .subscribe(value -> assertEquals("local", value));
     }
 
@@ -27,11 +27,11 @@ class CodexMcpClientTest {
     @Test
     void decodesTextFallback() {
         var result = McpSchema.CallToolResult.builder()
-                .addTextContent("{\"handle\":\"caffè ☕\",\"threadId\":null}")
+                .addTextContent("{\"threadId\":\"caffè ☕\",\"threadId\":null}")
                 .isError(false)
                 .build();
         CodexClient.decode(result).subscribe(payload -> {
-            assertEquals("caffè ☕", payload.path("handle").asText());
+            assertEquals("caffè ☕", payload.path("threadId").asText());
             assertTrue(payload.path("threadId").isNull());
         });
     }
@@ -40,9 +40,9 @@ class CodexMcpClientTest {
     @Test
     void rejectsToolErrors() {
         var result = new McpSchema.CallToolResult(List.of(new McpSchema.TextContent("CLI failure")), true,
-                Map.of("handle", "unused"), null);
+                Map.of("threadId", "unused"), null);
         assertEquals("CLI failure",
-                assertThrows(ToolExecutionException.class,
+                assertThrows(CodexExecutionException.class,
                         () -> CodexClient.decode(result).block()).getMessage());
     }
 

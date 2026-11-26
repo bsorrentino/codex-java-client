@@ -1,6 +1,6 @@
 /* Command-line and filesystem entry point for installing the bundled Codex MCP server.
  * Installation is side-effect-free until explicitly requested and does not require MCP configuration. */
-package io.github.bsorrentino.codexmcp;
+package io.github.bsorrentino.codex;
 
 import java.io.IOException;
 import java.net.JarURLConnection;

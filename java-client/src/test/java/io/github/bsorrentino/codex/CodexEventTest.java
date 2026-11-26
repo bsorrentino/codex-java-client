@@ -1,6 +1,6 @@
 /* Jackson 3 wire-contract tests for Codex event records, not transport or live CLI tests.
  * UTF-8 fixtures are read without mutation; each test owns its values and may run independently. */
-package io.github.bsorrentino.codexmcp;
+package io.github.bsorrentino.codex;
 
 import java.io.IOException;
 import java.nio.file.Files;

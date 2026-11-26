@@ -1,6 +1,6 @@
 /* Stdio transport extension for request cancellation; JSON encoding and process ownership
  * remain with the official SDK. Correlation state is concurrent and lasts one tool call. */
-package io.github.bsorrentino.codexmcp;
+package io.github.bsorrentino.codex;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.modelcontextprotocol.client.transport.ServerParameters;

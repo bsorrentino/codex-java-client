@@ -1,4 +1,4 @@
-package io.github.bsorrentino.codexmcp;
+package io.github.bsorrentino.codex;
 
 import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.core.JsonProcessingException;

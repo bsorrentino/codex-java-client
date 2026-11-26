@@ -1,7 +1,7 @@
 /* Wire models for Codex events carried in MCP progress messages, not JSON-RPC envelopes.
  * Jackson maps UTF-8 JSON to passive records; these values own no process or transport
  * resources. Mutable nested lists and JSON payloads require coordination across threads. */
-package io.github.bsorrentino.codexmcp;
+package io.github.bsorrentino.codex;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;

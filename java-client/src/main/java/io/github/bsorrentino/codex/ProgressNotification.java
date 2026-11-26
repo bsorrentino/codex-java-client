@@ -1,6 +1,6 @@
 /* Client-facing progress values, separate from the SDK's string-valued wire notification.
  * Instances carry decoded event snapshots and own no transport or process resources. */
-package io.github.bsorrentino.codexmcp;
+package io.github.bsorrentino.codex;
 
 import java.util.Map;
 

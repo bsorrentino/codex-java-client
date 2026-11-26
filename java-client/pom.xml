@@ -114,7 +114,7 @@
                             </descriptors>
                             <archive>
                                 <manifest>
-                                    <mainClass>io.github.bsorrentino.codexmcp.CodexMcpInstaller</mainClass>
+                                    <mainClass>io.github.bsorrentino.codex.CodexMcpInstaller</mainClass>
                                 </manifest>
                             </archive>
                         </configuration>

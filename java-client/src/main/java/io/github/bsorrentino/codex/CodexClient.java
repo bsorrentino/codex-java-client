@@ -1,7 +1,7 @@
 /* Application facade for the local Codex MCP server, not an authentication or CLI layer.
  * UTF-8 JSON and process I/O belong to the official SDK. Instances own one child process;
  * async calls may overlap across handles, while each server handle permits one active run. */
-package io.github.bsorrentino.codexmcp;
+package io.github.bsorrentino.codex;
 
 import com.fasterxml.jackson.core.JacksonException;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -235,6 +235,10 @@ public final class CodexClient implements AutoCloseable {
 
     }
 
+    public McpAsyncClient mcpAsyncClient() {
+        return client;
+    }
+
     public Mono<Void> initialize() {
         return client.initialize().then();
     }
@@ -273,15 +277,15 @@ public final class CodexClient implements AutoCloseable {
     }
 
     /**
-     * Executes one buffered turn on a server-local handle.
-     * @param handle nonempty handle returned by start/resume in this server process
+     * Executes one buffered turn on a server-local threadId.
+     * @param threadId nonempty threadId returned by start/resume in this server process
      * @param input nonempty prompt text, preserved verbatim including Unicode
      * @param outputSchema nullable JSON Schema object; null requests ordinary text
      * @return cold final JSON including threadId, finalResponse, items, usage and optional output;
      *         tool/protocol/timeout errors propagate, cancellation is forwarded to the server
      */
-    public Mono<JsonNode> run(String handle, String input, Map<String, Object> outputSchema) {
-        return callTool("thread.run", runArguments(handle, input, outputSchema, false));
+    public Mono<JsonNode> run(String threadId, String input, Map<String, Object> outputSchema) {
+        return callTool("thread.run", runArguments(threadId, input, false, outputSchema));
     }
 
     /**
@@ -289,15 +293,15 @@ public final class CodexClient implements AutoCloseable {
      * Each subscription starts a new run; notifications are buffered until requested and delivered
      * serially on SDK or requesting threads. Subscribers must remain nonblocking. Completion means
      * the final tool response succeeded; that buffered JSON response is not a stream element.
-     * @param handle nonempty handle returned by start/resume
+     * @param threadId nonempty handle returned by start/resume
      * @param input nonempty prompt text
      * @param outputSchema nullable JSON Schema object; null requests ordinary text
      * @return cold publisher of typed progress; tool, protocol, timeout and decoding failures
      *         signal onError; cancelling the subscription cancels the remote request
      */
-    public Flux<ProgressNotification> runStreamed(String handle, String input,
+    public Flux<ProgressNotification> runStreamed(String threadId, String input,
                                                   Map<String, Object> outputSchema) {
-        return execute("thread.run", runArguments(handle, input, outputSchema, true));
+        return execute("thread.run", runArguments(threadId, input, true, outputSchema));
     }
 
     /**
@@ -318,18 +322,21 @@ public final class CodexClient implements AutoCloseable {
 
     /**
      * Builds run arguments without conflating absent structured output with an empty schema.
-     * @param handle server-local handle, non-null
+     * @param threadId server-local threadId, non-null
      * @param input prompt text, non-null
      * @param schema nullable JSON schema
      * @param stream whether the server must emit progress
      * @return fresh mutable argument object, owned by this call
      */
-    private static Map<String, Object> runArguments(String handle,
+    private static Map<String, Object> runArguments(String threadId,
                                                     String input,
-                                                    Map<String, Object> schema,
-                                                    boolean stream)
+                                                    boolean stream,
+                                                    Map<String, Object> schema )
     {
-        final var initMap = Map.<String,Object>of("handle", handle, "input", input, "stream", stream);
+        final var initMap = Map.<String,Object>of(
+                "threadId", threadId,
+                "input", input,
+                "stream", stream);
 
         if (schema == null) {
             return initMap;
@@ -425,7 +432,7 @@ public final class CodexClient implements AutoCloseable {
      * Decodes structured content first, falling back to JSON text for text-only MCP peers.
      * @param result non-null SDK result; error text is preserved verbatim in the exception
      * @return JSON object payload; never null
-     * @throws ToolExecutionException for isError results
+     * @throws CodexExecutionException for isError results
      * @throws IllegalArgumentException for missing, malformed or non-object JSON payloads
      */
     static Mono<JsonNode> decode(McpSchema.CallToolResult result) {
@@ -437,7 +444,7 @@ public final class CodexClient implements AutoCloseable {
                 .reduce("%s%n%s"::formatted)
                 .orElse("");
         if (Boolean.TRUE.equals(result.isError())) {
-            return Mono.error(new ToolExecutionException(text)); // Tool failures must never look like successful JSON.
+            return Mono.error(new CodexExecutionException(text)); // Tool failures must never look like successful JSON.
         }
         // Structured content avoids a lossy string round trip when both representations exist.
         try {

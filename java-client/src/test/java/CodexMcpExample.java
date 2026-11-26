@@ -9,10 +9,9 @@ import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.fasterxml.jackson.core.type.TypeReference;
-import io.github.bsorrentino.codexmcp.CodexClient;
-import io.github.bsorrentino.codexmcp.CodexEvent;
-import io.github.bsorrentino.codexmcp.JsonSchema;
-import io.modelcontextprotocol.client.transport.ServerParameters;
+import io.github.bsorrentino.codex.CodexClient;
+import io.github.bsorrentino.codex.CodexEvent;
+import io.github.bsorrentino.codex.JsonSchema;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -66,12 +65,12 @@ public final class CodexMcpExample {
                     .skipGitRepoCheck(true)
                     .build();
 
-            final var handle = client.start(settings, options)
-                    .map( s -> s.path("handle").asText() )
+            final var threadId = client.start(settings, options)
+                    .map( s -> s.path("threadId").asText() )
                     .block();
 
             // Compose the progress stream; only main blocks until the tool completes.
-            client.runStreamed(handle,
+            client.runStreamed(threadId,
                             """
                                     return the last available stable version for each maven dependency (not plugin) in project
                                     

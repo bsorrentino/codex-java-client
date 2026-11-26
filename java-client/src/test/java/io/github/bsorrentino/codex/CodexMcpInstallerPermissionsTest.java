@@ -1,6 +1,6 @@
 /* Verifies MCP bundle installation behavior using temporary files only.
  * Tests do not launch the server, access the network, or modify the user's Codex directory. */
-package io.github.bsorrentino.codexmcp;
+package io.github.bsorrentino.codex;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -9,6 +9,7 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertEquals;
