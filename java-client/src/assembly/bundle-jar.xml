@@ -1,0 +1,47 @@
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 http://maven.apache.org/xsd/assembly-2.2.0.xsd">  <id>fat</id>
+  <formats>
+    <format>jar</format>
+  </formats>
+  <includeBaseDirectory>false</includeBaseDirectory>
+  <fileSets>
+
+    <fileSet>
+      <directory>${project.build.outputDirectory}</directory>
+      <outputDirectory>/</outputDirectory>
+    </fileSet>
+
+    <fileSet>
+      <directory>${project.basedir}/../mcp/dist-bundle</directory>
+      <outputDirectory>/codex-mcp/dist</outputDirectory>
+      <excludes>
+        <exclude>node_modules/@openai/**/bin/**</exclude>
+        <exclude>node_modules/@openai/**/codex-path/**</exclude>
+      </excludes>
+    </fileSet>
+
+    <fileSet>
+      <directory>${project.basedir}/../mcp/dist-bundle</directory>
+      <outputDirectory>/codex-mcp/dist</outputDirectory>
+      <includes>
+        <include>node_modules/@openai/**/bin/**</include>
+        <include>node_modules/@openai/**/codex-path/**</include>
+      </includes>
+      <!-- These package locations contain native tools; preserve their executable mode in the JAR. -->
+      <fileMode>0755</fileMode>
+    </fileSet>
+
+
+  </fileSets>
+  <!--
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>/</outputDirectory>
+      <scope>runtime</scope>
+      <unpack>true</unpack>
+      <useProjectArtifact>false</useProjectArtifact>
+    </dependencySet>
+  </dependencySets>
+  -->
+</assembly>
