@@ -5,7 +5,7 @@ Requires Node.js 22+ and a working Codex login (`codex login`) or an API key
 provided to the SDK. The SDK launches Codex locally with the permissions of
 its host. Connect this server only to trusted local clients.
 
-Run the commands below from `server/`. For the Java reference client and the
+Run the commands below from `mcp/`. For the Java reference client and the
 overall layout, see the [repository guide](../README.md).
 
 ## Install and run
@@ -23,7 +23,7 @@ MCP client configuration (replace the absolute path):
   "mcpServers": {
     "codex-cli": {
       "command": "node",
-      "args": ["/absolute/path/to/codex-cli-mcp/server/dist/index.js"]
+      "args": ["/absolute/path/to/codex-java-client/mcp/dist/index.js"]
     }
   }
 }
@@ -126,7 +126,8 @@ by Codex. `npm run dev` runs the source through tsx.
 
 Run `npm run bundle` to type-check and produce `dist-bundle/index.js`. This
 ES module includes the server and its JavaScript dependencies; deploy that file
-without `node_modules`. The Java client packages it at `codex-mcp/dist/index.js`.
+without `node_modules`. The Java client embeds this bundle and installs it to
+`~/.codex-mcp/dist/index.js`.
 
 Run it with Node.js 22+: `node /absolute/path/to/dist-bundle/index.js`.
 The native Codex CLI is installed separately. When starting or resuming a thread

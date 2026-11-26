@@ -1,0 +1,43 @@
+<mxfile host="Electron">
+  <diagram id="java-codex-architecture" name="Architecture">
+    <mxGraphModel dx="2214" dy="2439" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1120" pageHeight="1236" background="#202020" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="java" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=72;whiteSpace=wrap;html=1;fillColor=#252525;strokeColor=#505050;strokeWidth=4;fontFamily=Arial;align=center;verticalAlign=middle;" value="&lt;div style=&quot;font-size:56px;font-weight:700;color:#eeeeee;line-height:1.2;&quot;&gt;Java Application&lt;/div&gt;&lt;div style=&quot;font-size:46px;font-weight:400;color:#a6a6a6;margin-top:14px;line-height:1.2;&quot;&gt;Spring Boot / Spring AI&lt;/div&gt;" vertex="1">
+          <mxGeometry height="225" width="908" x="99" y="-32" as="geometry" />
+        </mxCell>
+        <mxCell id="mcp" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=72;whiteSpace=wrap;html=1;fillColor=#292a2d;strokeColor=#6c7e99;strokeWidth=4;fontFamily=Arial;align=center;verticalAlign=middle;" value="&lt;div style=&quot;font-size:56px;font-weight:700;color:#eeeeee;line-height:1.2;&quot;&gt;Custom MCP Server&lt;/div&gt;&lt;div style=&quot;font-size:46px;font-weight:400;color:#a6a6a6;margin-top:14px;line-height:1.2;&quot;&gt;TypeScript / Node.js&lt;/div&gt;" vertex="1">
+          <mxGeometry height="225" width="908" x="99" y="356" as="geometry" />
+        </mxCell>
+        <mxCell id="sdk" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=72;whiteSpace=wrap;html=1;fillColor=#252525;strokeColor=#505050;strokeWidth=4;fontFamily=Arial;align=center;verticalAlign=middle;" value="&lt;div style=&quot;font-size:56px;font-weight:700;color:#eeeeee;line-height:1.2;&quot;&gt;Codex SDK&lt;/div&gt;&lt;div style=&quot;font-size:46px;font-weight:400;color:#a6a6a6;margin-top:14px;line-height:1.2;&quot;&gt;@openai/codex-sdk&lt;/div&gt;" vertex="1">
+          <mxGeometry height="225" width="908" x="99" y="670" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=72;whiteSpace=wrap;html=1;fillColor=#252525;strokeColor=#505050;strokeWidth=4;fontFamily=Arial;align=center;verticalAlign=middle;" value="&lt;div style=&quot;font-size:56px;font-weight:700;color:#eeeeee;line-height:1.2;&quot;&gt;Codex Runtime&lt;/div&gt;&lt;div style=&quot;font-size:46px;font-weight:400;color:#a6a6a6;margin-top:14px;line-height:1.2;&quot;&gt;Agent execution and tools&lt;/div&gt;" vertex="1">
+          <mxGeometry height="225" width="908" x="99" y="967" as="geometry" />
+        </mxCell>
+        <mxCell id="mcp-label" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Arial;fontSize=40;fontColor=#eeeeee;" value="MCP" vertex="1">
+          <mxGeometry height="50" width="110" x="615" y="276" as="geometry" />
+        </mxCell>
+        <mxCell id="mcp-sdk" edge="1" parent="1" source="mcp" style="edgeStyle=none;rounded=0;html=1;strokeColor=#999999;strokeWidth=6;endArrow=open;endSize=20;endFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;targetPerimeterSpacing=12;" target="sdk" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sdk-runtime" edge="1" parent="1" source="sdk" style="edgeStyle=none;rounded=0;html=1;strokeColor=#999999;strokeWidth=6;endArrow=open;endSize=20;endFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;targetPerimeterSpacing=12;" target="runtime" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="LCyu2kSskA2FM7XbIKtI-2" edge="1" parent="1" source="LCyu2kSskA2FM7XbIKtI-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;entryX=0.462;entryY=1.008;entryDx=0;entryDy=0;entryPerimeter=0;" target="java" value="">
+          <mxGeometry relative="1" x="-0.2541" as="geometry" />
+        </mxCell>
+        <mxCell id="LCyu2kSskA2FM7XbIKtI-1" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=72;whiteSpace=wrap;html=1;fillColor=#292a2d;strokeColor=#6c7e99;strokeWidth=4;fontFamily=Arial;align=center;verticalAlign=middle;" value="&lt;div style=&quot;font-weight: 700; color: rgb(238, 238, 238); line-height: 1.2;&quot;&gt;&lt;font style=&quot;font-size: 36px;&quot;&gt;Java MCP Client&lt;/font&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="85" width="488" x="309" y="168" as="geometry" />
+        </mxCell>
+        <mxCell id="LCyu2kSskA2FM7XbIKtI-4" edge="1" parent="1" style="edgeStyle=none;rounded=0;html=1;strokeColor=#999999;strokeWidth=6;endArrow=open;endSize=20;endFill=0;exitX=0.5;exitY=1;entryX=0.479;entryY=0.011;entryPerimeter=0;targetPerimeterSpacing=12;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="559" y="254" as="sourcePoint" />
+            <mxPoint x="561" y="351" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
