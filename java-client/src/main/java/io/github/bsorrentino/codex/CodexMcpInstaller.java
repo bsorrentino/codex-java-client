@@ -18,7 +18,7 @@ import java.util.Set;
  * Installs the Node MCP bundle into the current user's Codex MCP directory.
  *
  * <p>The JAR owns the bundled JavaScript distribution and replaces the installed copy only when
- * the {@code -install-codex-mcp} command is invoked. The installed layout is stable for clients:
+ * the {@code install-codex-mcp} command is invoked. The installed layout is stable for clients:
  * {@code ~/.codex-mcp/dist/index.js}.
  *
  * <p><b>Thread safety:</b> Installation methods may be called concurrently; repeated calls must
@@ -41,7 +41,7 @@ public final class CodexMcpInstaller {
 
     /**
      * Installs when explicitly requested and otherwise prints executable JAR usage.
-     * @param args command arguments; exactly {@code -install-codex-mcp} invokes installation
+     * @param args command arguments; exactly {@code install-codex-mcp} invokes installation
      * @throws IOException if the destination cannot be created or the bundle cannot be copied
      * @throws IllegalArgumentException if an unknown argument is supplied
      */
