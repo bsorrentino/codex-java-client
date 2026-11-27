@@ -187,10 +187,10 @@ public final class CodexClient implements AutoCloseable {
     public static class Builder {
         private Duration timeout;
         private Map<String, String> env;
-        private boolean installMCP = false;
+        private boolean installMcp = false;
 
-        public Builder installMCP(boolean installMCP) {
-            this.installMCP = installMCP;
+        public Builder installMcp(boolean installMcp) {
+            this.installMcp = installMcp;
             return this;
         }
 
@@ -209,7 +209,7 @@ public final class CodexClient implements AutoCloseable {
             if (timeout.isNegative() || timeout.isZero()) {
                 throw new IllegalArgumentException("timeout must be positive");
             }
-            if( installMCP) {
+            if(installMcp) {
                 try {
                     Path installDirectory = CodexMcpInstaller.getInstallDirectory();
                     CodexMcpInstaller.install(installDirectory);
