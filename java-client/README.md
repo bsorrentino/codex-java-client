@@ -44,16 +44,25 @@ That command installs a stable per-user layout:
 
 `CodexClient` always launches the server from that installed location.
 
-Minimal usage:
+### Minimal usage:
 
 ```java
-import io.github.bsorrentino.codex.CodexClient;
-
-import java.time.Duration;
-
 try (var client = CodexClient.builder()
         .env(System.getenv())
         .timeout(Duration.ofMinutes(10))
+        .build()) {
+    client.initialize().block();
+    client.listTools().block();
+}
+```
+
+Force auto installation of the MCP server:
+
+```java
+try (var client = CodexClient.builder()
+        .env(System.getenv())
+        .timeout(Duration.ofMinutes(10))
+        .installMcp(true)
         .build()) {
     client.initialize().block();
     client.listTools().block();
